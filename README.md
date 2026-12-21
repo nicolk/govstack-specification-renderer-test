@@ -6,13 +6,16 @@ It is not an official GovStack publication; the authoritative specifications liv
 at <https://specs.govstack.global/>.
 
 - Content: [GovStackWorkingGroup/bb-file-management](https://github.com/GovStackWorkingGroup/bb-file-management),
-  branch `v0.6`, profile `framework`
+  branch `v0.7-core-extension-maturity_1` (the module layout: core and extensions under
+  `modules/`), profile `framework`
 - Renderer: this repository, a modified copy of
   [jeremi/govstack-specification-site](https://github.com/jeremi/govstack-specification-site).
-  Upstream `main` was merged with its full history at
+  Upstream `main` was first merged with its full history at
   [`d79845554e7a3ceeb400c7a1339b67d323776626`](https://github.com/jeremi/govstack-specification-site/commit/d79845554e7a3ceeb400c7a1339b67d323776626)
-  ("fix: keep page navigation subordinate to content"), so later upstream fixes
-  can be merged with `git fetch upstream && git merge upstream/main`.
+  ("fix: keep page navigation subordinate to content"), and last at
+  [`623e72242350d56db3f3ab19018cf3311e0b44df`](https://github.com/jeremi/govstack-specification-site/commit/623e72242350d56db3f3ab19018cf3311e0b44df)
+  (release 0.3.0, which renders the module layout). Later upstream fixes can be
+  merged with `git fetch upstream && git merge upstream/main`.
 - Preview: <https://nicolk.github.io/govstack-specification-renderer-test/>
 
 The [Pages workflow](.github/workflows/pages.yml) builds the content with the
@@ -22,21 +25,18 @@ carries an "Unofficial preview" banner and is marked `noindex, nofollow`.
 
 ## Changes from upstream
 
-- Requirement `contract:` values that are identifiers with a non-http(s) URI
-  scheme, such as `contract: "govstack:spec:bb:information-mediator"`, render as
-  plain code instead of a broken link below the site base. `http(s)` contracts
-  are external links and local paths are linked as before. This replaces the
-  `sed` workaround used by
-  [nicolk/bb-file-management-preview](https://github.com/nicolk/bb-file-management-preview).
-- With `conformance_modules` in `metadata.yml`, the "Requirements" menu group
-  holds one sub-group per module, in metadata order, labelled with the module
-  page's title. The label links to the module page (a `Sidebar` component
-  override, since Starlight group labels are not links); the sub-group lists
-  its `functionalities` in order and the caret toggles it without navigating.
-  Core modules start expanded and extensions collapsed; a group that holds the
+- Module navigation: in the module layout (`modules/` in `toc.yml`), each module
+  label links to the module's introduction instead of listing it as a separate
+  "Introduction" item (a `Sidebar` component override, since Starlight group
+  labels are not links), and the caret toggles the group without navigating.
+  The core starts expanded and extensions collapsed; a group that holds the
   current page is always open, even after the reader collapsed it earlier in
-  the session. Module pages leave the
-  "Conformance-modules" group, which disappears once empty; requirement pages
+  the session.
+- In the layout before `modules/`, with `conformance_modules` in `metadata.yml`, the "Requirements" menu group
+  holds one sub-group per module, in metadata order, labelled with the module
+  page's title, linked and collapsed as above, and lists its `functionalities`
+  in order. Module pages leave the "Conformance modules" group, which
+  disappears once empty; requirement pages
   no module names follow the sub-groups. A module page or functionality missing
   from `toc.yml` fails generation, and the "API reference" chapter follows
   "Requirements". Routes, `toc.yml` and the menu without `conformance_modules`
@@ -44,8 +44,11 @@ carries an "Unofficial preview" banner and is marked `noindex, nofollow`.
 - In the Scalar API reference every tag starts collapsed, the first one ("Health"
   in bb-file-management) included (`defaultOpenFirstTag: false`); a link to an
   operation still opens its tag.
-- Added the [GitHub Pages preview workflow](.github/workflows/pages.yml) and this
+- The [GitHub Pages preview workflow](.github/workflows/pages.yml) publishes this
+  one specification; upstream's multi-specification `pages.yml` (and its two
+  tests in `tests/publish.test.mjs`, which are skipped) is not used. Added this
   section.
+- The URN contract fix this fork carried first is now part of upstream.
 
 ---
 
@@ -68,6 +71,29 @@ authoritative.
 Every profile requires an explicit source, either `--source` or the
 `DOCS_SOURCE_ROOT` environment variable. There is no default, so a build cannot
 silently pick up a different or dirty checkout.
+
+## Modules, capabilities, options and verification
+
+Framework sources can use the layout of the Specification Framework's ARCH-ADR-7, ARCH-TDR-1, ARCH-ADR-6 and ARCH-ADR-8. Sources that still use `requirements/` render as before, with warnings, so Building Blocks can migrate one at a time.
+
+- **Core and extensions (ARCH-ADR-7).** `toc.yml` lists them under `modules`: the core first, with the key `core`, then one subsection per extension, with the key `extensions/<id>`. Each subsection lists `introduction.md` first, and its pages resolve relative to `modules/core/` or `modules/extensions/<id>/`. Each introduction is served at its folder's route (`/modules/core/`, `/modules/extensions/<id>/`). The folder says whether a module is the core or an extension. The core's introduction has a `title` and a `description`. An extension's introduction declares its `id` (the folder name), lifecycle `status` (`DRAFT` when missing), `title`, `description`, `requires`, `role` and `reference_architecture`, which become a summary above the page, with whether the extension can be claimed. Functionality pages name their module, the home page lists the modules with each extension's status, and the sidebar groups each module with a Core or Extension badge that also names an extension's status until it is published. Generation fails unless the core comes first, `requires` names only extensions without cycles, and the core requires nothing. These are reported as warnings: a functionality's `conformance` and `extension` fields that disagree with its folder, an extension `id` that is not its folder name, an unknown `status`, a published extension that requires an unpublished one, a `type` field, an `id` or `status` on the core, a functionality missing from its introduction's links, and `metadata.yml` `extensions`.
+- **Capabilities (ARCH-TDR-1).** The capabilities in `metadata.yml` are listed on the home page, each with the functionalities whose `realises` names it. A functionality page links to the capabilities it realises. A capability that nothing realises, a functionality in a module that realises none, and an unknown capability id are reported as warnings.
+- **Conformance profiles (earlier drafts of ARCH-ADR-7).** A `conformance-profiles` section, with one subsection per profile folder and a `type` of `CORE` or `EXTENSION` in each introduction, still renders at `/conformance-profiles/<id>/`, with a warning that `modules` replaces it.
+- **Options and conditions (ARCH-ADR-6).** Options listed under a variation point's `options` render as cards nested beneath it, with `select`, `key`, `extension` (linked to the profile that meets the option), `presented_by`, `applies_when` and `applies_when_all`. A generated *Options and conditions* page lists, for every option key and every extension profile used in a condition, the requirements that apply when it holds. Conditions link to it. Options count towards the requirement total. Structural rules (at least two options, `select.min`, `n.m` ids, no `interaction` on a variation point, the core meeting `min` without extensions) are reported as warnings.
+- **Verification (ARCH-ADR-8).** A card identifies the boundary to test or the evidence to audit for `INTERNAL`. When any requirement declares `interaction`, requirements without it appear as unclassified, except variation points and options verified through an extension. The renderer warns about `observability` in that mode. It displays `observability` for specifications where no requirement declares `interaction`, such as the cross-functional requirements.
+
+A local link or image path that starts with `/` resolves against the specification's root, and is published under the build's `--base`. With `--base /bb/wallet/`, `/assets/cover.svg` becomes `/bb/wallet/assets/cover.svg`, so a specification only ever refers to its own assets. A path that escapes the root fails.
+
+A published page can link to an unlisted Markdown decision record under `ADR/`. The renderer adds the record to Resources at `resources/adr/` and follows its links to other decision records. Unlinked records stay outside the publication. Other Markdown pages must appear in `toc.yml`.
+
+`toc.yml` entries ending in `/` publish that folder's files with a download index, relative to their section. The build fails if the folder is missing. `terminology.yml` and `references.yml` render as pages. `references.yml` supports both lists of citations and citations grouped by subject. Other YAML pages display their source.
+
+`terminology.yml` follows GovStack Terminologies, *Structure of a Term entry*, *Machine-readable form*: a `terms` list, each entry with `term`, `definition` and `urn`, and optionally `abbreviation`, `origin` (`adopted`, `adapted` or `govstack`, the default), `source`, `notes` and `related`. Each term gets a heading, its notes are numbered *Note 1 to entry*, and a line under it gives the source (marked *modified* when adapted), links to the related terms and the URN, when set. Warnings report an entry without `term`, `definition` or a `urn` key, an unknown `origin`, an adopted or adapted term without `source`, and a related term that is not in the file. The earlier list of `entry` with `designation`, `description` and `designated_at` renders with a warning that gives the new field names; a file in neither format displays its source, with a warning.
+
+The root `.gitbook.yaml` can map former URLs to published pages, anchors, and
+support files. A page mapping from a directory-style URL emits a directory and an
+`.html` alias. The mapping sets its explicit query values and fragment, with the
+incoming URL supplying other query values and a fallback fragment.
 
 ## OpenAPI references
 
@@ -127,9 +153,44 @@ works as follows:
 npm run check -- --profile api-guide --source /absolute/path/to/api-design-guide --base /api-guide/ --output /absolute/path/to/scratch-output
 ```
 
-All previews bind to loopback. No deployment or publication command is included.
+All previews bind to loopback. `npm run publish` builds several specifications into one site; see [Publishing several specifications](#publishing-several-specifications).
 `dev` generates source content once; regenerate after editing the authoritative
 input. Use a static build plus `preview` to verify the Pagefind search index.
+
+## Publishing several specifications
+
+[`publish/specifications.yml`](publish/specifications.yml) lists the specifications to publish in two lists: `core_specifications`, such as the Specification Framework, and `building_blocks`. Each entry has an `id`, `title`, `repository` (`owner/name` on GitHub), `ref` (branch, tag or commit) and an optional `description`. An `id` is unique across both lists, and a core specification cannot use `bb`. `npm run publish` builds them into one static site:
+
+```text
+<output>/index.html     landing page listing the specifications and the commit each was built from
+<output>/<id>/          one site per core specification, built with the base <base><id>/
+<output>/bb/<id>/       one site per Building Block, built with the base <base>bb/<id>/
+```
+
+Use a new or empty output directory. The publisher builds and checks every specification in a staging directory, as in `build` and `test-served`, and moves the complete site into the output directory after all checks pass. Any failure stops the run. Root paths in a specification resolve under its own folder. The landing page identifies local checkouts and marks any uncommitted changes when you build with `--sources`.
+
+```sh
+# Fetch each source at its ref, as CI does
+npm run publish -- --output /absolute/path/to/site --base / --unofficial
+# Or build from local checkouts named after each repository, such as ../bb-wallet
+npm run publish -- --sources .. --output /absolute/path/to/site --base /
+python3 -m http.server 4336 --directory /absolute/path/to/site
+```
+
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) tests and builds the combined site on pull requests, pushes to `main`, and manual runs. To enable deployments from `main` and the daily run at 04:17 UTC, set the repository variable `PUBLISH_PAGES` to `true` and select **GitHub Actions** in **Settings → Pages → Source**. The unofficial site has each core specification at `https://<owner>.github.io/<repository>/<id>/` and each Building Block at `https://<owner>.github.io/<repository>/bb/<id>/`. The base is `/<repository>/`, or `/` for a `<owner>.github.io` repository. Specification repositories do not trigger the workflow: to publish a change before the next daily run, start the workflow on `main` from the Actions tab. To add a specification, add it to the list. Every repository in the list must be public.
+
+Two more repository variables configure the GovStack beta at https://beta.specs.govstack.global/:
+
+| Variable | Effect |
+| --- | --- |
+| `PAGES_DOMAIN` | The custom domain set in **Settings → Pages → Custom domain**, such as `beta.specs.govstack.global`. When it is set, the site is built with the base `/`, so core specifications are at `https://<domain>/<id>/` and Building Blocks at `https://<domain>/bb/<id>/`. A `CNAME` file is not needed: a Pages site deployed from Actions takes its domain from the settings. |
+| `PAGES_BETA` | `true` builds the site with `--beta` (see [Beta deployments](#beta-deployments)) instead of `--unofficial`. |
+
+To set up the beta, point a DNS `CNAME` record for the domain at `<owner>.github.io`, enter the domain in **Settings → Pages**, turn on **Enforce HTTPS** once the certificate is issued, and set `PUBLISH_PAGES`, `PAGES_DOMAIN` and `PAGES_BETA`. Verifying the parent domain in the organisation's **Settings → Pages** stops other repositories from claiming it. A fork without these variables keeps building the unofficial preview at its `github.io` path.
+
+## Beta deployments
+
+Pass `--beta` (or set `DOCS_BETA=1`) for an official GovStack preview, such as the beta at https://beta.specs.govstack.global/. Every page then carries a "Beta preview" banner with the specification version, which says that the pages are built from the specification repositories, may change before release, and links to the published specifications at https://specs.govstack.global/. The preview label becomes "Beta preview", pages keep `<meta name="robots" content="noindex, follow">`, and the site root gets the same `robots.txt` as an unofficial build, which crawlers read because a custom domain serves the site from the host root. `npm run publish -- --beta` also puts the banner on the landing page and writes `robots.txt` at the root of the combined site. `check-built` and `test-served` then require the banner and `robots.txt`. `--beta` and `--unofficial` cannot be combined.
 
 ## Unofficial deployments
 
